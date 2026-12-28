@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jarvis.assistant'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.jarvis.assistant"
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName "2.1"
+    }
+
+    // Ek hi key se sign karo, taaki naya APK purani app ke upar update ho jaye.
+    // Key file na ho to Android ki apni debug key chalegi (tab update ke liye purani app uninstall karni padegi).
+    def jarvisKeystore = rootProject.file('jarvis.keystore')
+    signingConfigs {
+        if (jarvisKeystore.exists()) {
+            jarvis {
+                storeFile jarvisKeystore
+                storePassword 'jarvis123'
+                keyAlias 'jarvis'
+                keyPassword 'jarvis123'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (jarvisKeystore.exists()) signingConfig signingConfigs.jarvis
+        }
+        release {
+            minifyEnabled false
+            if (jarvisKeystore.exists()) signingConfig signingConfigs.jarvis
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Offline "Jarvis" naam pehchanne ke liye (Vosk)
+    implementation 'net.java.dev.jna:jna:5.13.0@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.47@aar'
+}
