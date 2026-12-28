@@ -79,7 +79,20 @@ public class Brain {
         } catch (IOException e) {
             String m = String.valueOf(e.getMessage());
             if (m.contains("429")) return new Reply("Gemini ki free limit abhi poori ho gayi. Thodi der baad poochhiye.");
-            if (m.contains("400") || m.contains("403")) return new Reply("Gemini key galat lag rahi hai. App me key check kijiye.");
+            if (m.contains("400") || m.contains("403")) {
+                String why = m.contains(":") ? m.substring(m.indexOf(':') + 1).trim() : "";
+                String hint;
+                String lower = why.toLowerCase(Locale.ROOT);
+                if (lower.contains("api key not valid") || lower.contains("api_key_invalid"))
+                    hint = "Ye key galat hai. aistudio.google.com/apikey se nayi key banakar poori copy kijiye.";
+                else if (lower.contains("has not been used") || lower.contains("disabled") || lower.contains("service_disabled"))
+                    hint = "Is key ke project me Generative Language API band hai. AI Studio se nayi key banaiye.";
+                else if (lower.contains("restrict") || lower.contains("referer") || lower.contains("android client"))
+                    hint = "Ye key kisi app tak seemit hai. AI Studio se bani bina rok-tok wali key daaliye.";
+                else
+                    hint = "App me key check kijiye.";
+                return new Reply("Gemini ne key nahi maani. " + hint + (why.isEmpty() ? "" : " (Google ka jawab: " + why + ")"));
+            }
             if (m.contains("404")) return new Reply("Gemini model ka naam galat hai. App me model badaliye.");
             return new Reply("Internet se jawab nahi aa paya. Dobara poochhiye.");
         } catch (Exception e) {
@@ -346,7 +359,7 @@ public class Brain {
         int code = c.getResponseCode();
         String resp = readAll(code < 400 ? c.getInputStream() : c.getErrorStream());
         c.disconnect();
-        if (code >= 400) throw new IOException("HTTP " + code);
+        if (code >= 400) throw new IOException("HTTP " + code + ": " + googleError(resp));
 
         String text = new JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
                 .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
@@ -355,6 +368,19 @@ public class Brain {
         history.add(new String[]{"model", text});
         while (history.size() > 20) history.remove(0);
         return text;
+    }
+
+    /** Google ke error body se asli wajah ("API key not valid", "API has not been used"...) nikalo. */
+    private static String googleError(String resp) {
+        try {
+            JSONObject e = new JSONObject(resp).getJSONObject("error");
+            String msg = e.optString("message", "").replaceAll("\\s+", " ").trim();
+            String st = e.optString("status", "");
+            String out = (st.isEmpty() ? "" : st + " - ") + msg;
+            return out.length() > 160 ? out.substring(0, 160) : out;
+        } catch (Exception ex) {
+            return "";
+        }
     }
 
     private static JSONObject turn(String role, String text) throws Exception {

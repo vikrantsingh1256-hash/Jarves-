@@ -101,7 +101,7 @@ public class MainActivity extends Activity implements LogBus.Listener {
         key.setText(prefs.getString("key", ""));
         Button saveKey = button("Save", false);
         saveKey.setOnClickListener(v -> {
-            prefs.edit().putString("key", key.getText().toString().trim()).apply();
+            prefs.edit().putString("key", key.getText().toString().replaceAll("[\\s\"\']", "")).apply();
             toast("Key save ho gayi");
         });
         keyRow.addView(key, new LinearLayout.LayoutParams(0, -2, 1));
