@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -15,8 +17,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Zip kholo
-        run: unzip -o Jarvis-Android-App.zip
+      - name: Computer wale tests (call, SOS, scam samajhna)
+        working-directory: JarvisApp/app/src
+        run: |
+          mkdir -p /tmp/jt
+          javac -d /tmp/jt main/java/com/jarvis/assistant/Parse.java main/java/com/jarvis/assistant/CallParse.java main/java/com/jarvis/assistant/SafetyParse.java test-local/ParseTest.java test-local/FeatureTest.java
+          java -cp /tmp/jt ParseTest
+          java -cp /tmp/jt FeatureTest
 
       - name: APK banao
         working-directory: JarvisApp
@@ -24,7 +31,21 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: APK upload (Artifacts)
+        id: upload_apk
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: Jarvis-APK
           path: JarvisApp/app/build/outputs/apk/debug/app-debug.apk
+
+      # Agar GitHub ki artifact storage bhari ho to APK ko Releases me daal do.
+      - name: APK ko Releases me daalo (artifact storage bhari ho to)
+        if: steps.upload_apk.outcome == 'failure' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          cp JarvisApp/app/build/outputs/apk/debug/app-debug.apk "jarvis-${TAG}.apk"
+          gh release create "$TAG" "jarvis-${TAG}.apk" --target "${{ github.sha }}" --prerelease \
+            --title "Jarvis APK ${TAG}" --notes "Run ${{ github.run_id }} se banaya gaya APK."
