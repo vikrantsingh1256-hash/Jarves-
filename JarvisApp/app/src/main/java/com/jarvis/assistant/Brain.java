@@ -67,6 +67,11 @@ public class Brain {
         if (conf != null) return conf;
         Reply safe = safetyAndCalls(s, raw);
         if (safe != null) return safe;
+        PhoneParse.Cmd pc = PhoneParse.parse(raw);
+        if (pc.kind != PhoneParse.Kind.NONE) {
+            Reply pr = PhoneCtl.run(ctx, prefs, pc);
+            if (pr != null) return pr;
+        }
         Reply r = local(s, raw);
         if (r != null) return r;
         if (!isOnline()) {
@@ -183,7 +188,7 @@ public class Brain {
             return new Reply("Baatchit bhool gaya, Sir.");
         }
         if (Parse.has(s, "help", "kya kar sakte ho", "kya kya kar sakte ho"))
-            return new Reply("Main time, date, hisaab, torch, awaaz, battery, notes, apps kholna, YouTube aur Google search kar sakta hoon. Naam ya number bolkar call bhi lagata hoon. SOS boliye to alarm bajega aur contacts ko location jayegi. Scam check karo bolkar message jaanch sakta hoon. Baaki sawaal internet se jawab deta hoon.");
+            return new Reply("Main time, date, hisaab, torch, awaaz, battery, notes, apps kholna, YouTube aur Google search kar sakta hoon. Naam ya number bolkar call bhi lagata hoon. Alarm, timer, yaad dilana, WhatsApp message (aap Send dabate hain), brightness, silent mode aur tasks bhi sambhalta hoon. SOS boliye to alarm bajega aur contacts ko location jayegi. Scam check karo bolkar message jaanch sakta hoon. Baaki sawaal internet se jawab deta hoon.");
         return null;
     }
 
