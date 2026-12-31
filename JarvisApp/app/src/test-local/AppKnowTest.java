@@ -14,6 +14,14 @@ public class AppKnowTest {
         eq(k("paas me petrol pump batao"), "NEARBY|petrol pump", "nearby");
         eq(k("spotify par arijit singh chalao"), "SPOTIFY|arijit singh", "spotify");
         eq(k("arijit singh spotify par chalao"), "SPOTIFY|arijit singh", "spotify2");
+        eq(k("spotify par music play karo"), "SPOTIFY_RESUME", "spotify generic");
+        eq(k("spotify pe gaana chalao"), "SPOTIFY_RESUME", "spotify gaana");
+        eq(k("spotify chalao"), "SPOTIFY_RESUME", "spotify only");
+        eq(k("spotify par koi gaana bajao"), "SPOTIFY_RESUME", "spotify koi");
+        eq(k("pause karo"), "MEDIA_PAUSE", "pause");
+        eq(k("next gaana"), "MEDIA_NEXT", "next");
+        eq(k("pichla gaana"), "MEDIA_PREV", "prev");
+        eq(k("resume"), "MEDIA_PLAY", "resume");
         eq(k("selfie lo"), "SELFIE", "selfie");
         eq(k("photo kheecho"), "CAMERA", "camera");
         eq(k("email bhejo rahul@gmail.com kal milte hain"), "EMAIL|rahul@gmail.com|kal milte hain", "email");
