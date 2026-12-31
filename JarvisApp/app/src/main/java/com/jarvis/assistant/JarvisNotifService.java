@@ -9,6 +9,7 @@ import android.service.notification.StatusBarNotification;
 public class JarvisNotifService extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         try {
+            if (!Features.on(getSharedPreferences(Brain.PREFS, MODE_PRIVATE), Features.NOTIF)) return;
             Notification n = sbn.getNotification();
             CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
             CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);

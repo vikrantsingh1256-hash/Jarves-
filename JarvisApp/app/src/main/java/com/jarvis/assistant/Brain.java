@@ -62,13 +62,18 @@ public class Brain {
         prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    private boolean on(String key) { return Features.on(prefs, key); }
+    private Reply off(String key) { return new Reply(Features.offText(key)); }
+
     public Reply handle(String raw) {
+        if (Parse.has(Parse.norm(raw), "settings kholo", "setting kholo", "settings dikhao", "jarvis settings", "features band chalu", "सेटिंग"))
+            return new Reply("Jarvis ki settings khol raha hoon, Sir.", new Intent(ctx, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         String s = Parse.norm(raw);
         Reply conf = confirmation(s);
         if (conf != null) return conf;
         Reply safe = safetyAndCalls(s, raw);
         if (safe != null) return safe;
-        List<String> multi = MemoryParse.splitCommands(raw);
+        List<String> multi = on(Features.MULTI) ? MemoryParse.splitCommands(raw) : null;
         if (multi != null) {
             StringBuilder text = new StringBuilder();
             Intent last = null;
@@ -82,14 +87,16 @@ public class Brain {
         }
         AppParse.Cmd ac = AppParse.parse(raw);
         if (ac.kind != AppParse.Kind.NONE) {
+            if (!on(Features.APPS)) return off(Features.APPS);
             Reply ar = AppCtl.run(ctx, ac);
             if (ar != null) return ar;
         }
-        if (Knowledge.isSearchCommand(raw)) return knowledgeReply(raw, true);
+        if (Knowledge.isSearchCommand(raw)) return on(Features.KNOW) ? knowledgeReply(raw, true) : off(Features.KNOW);
         NotifLog.Kind nk = NotifLog.parse(raw);
-        if (nk != NotifLog.Kind.NONE) return notifications(nk);
+        if (nk != NotifLog.Kind.NONE) return on(Features.NOTIF) ? notifications(nk) : off(Features.NOTIF);
         BriefParse.Kind bk = BriefParse.parse(raw);
         if (bk != BriefParse.Kind.NONE) {
+            if (!on(Features.BRIEF)) return off(Features.BRIEF);
             BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
             List<String> tl = new ArrayList<>();
             for (String x : prefs.getString("tasks", "").split("\n")) if (!x.trim().isEmpty()) tl.add(x);
@@ -100,18 +107,21 @@ public class Brain {
                     bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging(), tl, notes));
         }
         MemoryParse.Cmd mc = MemoryParse.parse(raw);
-        if (mc.kind != MemoryParse.Kind.NONE) return memory(mc);
+        if (mc.kind != MemoryParse.Kind.NONE) return on(Features.MEMORY) ? memory(mc) : off(Features.MEMORY);
         Reply vl = voiceLock(s);
         if (vl != null) return vl;
         PhoneParse.Cmd pc = PhoneParse.parse(raw);
         if (pc.kind != PhoneParse.Kind.NONE) {
+            String fk = pc.kind == PhoneParse.Kind.WHATSAPP ? Features.WHATSAPP
+                    : (pc.kind == PhoneParse.Kind.TASK_ADD || pc.kind == PhoneParse.Kind.TASK_LIST || pc.kind == PhoneParse.Kind.TASK_DONE || pc.kind == PhoneParse.Kind.TASK_CLEAR) ? Features.TASKS : Features.PHONE;
+            if (!on(fk)) return off(fk);
             Reply pr = PhoneCtl.run(ctx, prefs, pc);
             if (pr != null) return pr;
         }
         Reply r = local(s, raw);
         if (r != null) return r;
         if (!isOnline()) {
-            Reply kr = knowledgeReply(raw, false);
+            Reply kr = on(Features.KNOW) ? knowledgeReply(raw, false) : null;
             if (kr != null) return kr;
             return new Reply("Abhi internet nahi hai, Sir. Offline me time, date, calculator, torch, notes aur apps kholna chalta hai.");
         }
@@ -305,7 +315,7 @@ public class Brain {
         }
 
         MusicParse.Cmd music = MusicParse.parse(raw);
-        if (music != null) return MusicCtl.run(ctx, music, isOnline());
+        if (music != null) return on(Features.MUSIC) ? MusicCtl.run(ctx, music, isOnline()) : off(Features.MUSIC);
         String q = Parse.searchQuery(s);
         if (q != null) {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)));
@@ -353,6 +363,7 @@ public class Brain {
     // ---------------- SOS, emergency contact, scam check, call ----------------
     private Reply safetyAndCalls(String s, String raw) {
         SafetyParse.Parsed p = SafetyParse.parse(raw);
+        if (p.kind != SafetyParse.Kind.NONE && !on(Features.SAFETY)) return off(Features.SAFETY);
         switch (p.kind) {
             case SOS: return new Reply(Safety.startSos(ctx));
             case CANCEL_SOS:
@@ -365,6 +376,7 @@ public class Brain {
         }
         CallParse.Req req = CallParse.parse(s);
         if (req == null) return null;
+        if (!on(Features.CALLS)) return off(Features.CALLS);
         if (req.number != null) return askCall(null, req.number);
         if (req.name == null) {
             Reply r = new Reply("Kise call karna hai, Sir? Naam ya poora number boliye.");
