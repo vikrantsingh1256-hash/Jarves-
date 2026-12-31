@@ -80,6 +80,8 @@ public class Brain {
             }
             return new Reply(text.toString().trim(), last);
         }
+        NotifLog.Kind nk = NotifLog.parse(raw);
+        if (nk != NotifLog.Kind.NONE) return notifications(nk);
         BriefParse.Kind bk = BriefParse.parse(raw);
         if (bk != BriefParse.Kind.NONE) {
             BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
@@ -131,6 +133,44 @@ public class Brain {
         } catch (Exception e) {
             return new Reply("Jawab samajh nahi aaya. Dobara poochhiye.");
         }
+    }
+
+    // ---------------- Notification aur call batana ----------------
+    private boolean notifAccess() {
+        String enabled = android.provider.Settings.Secure.getString(ctx.getContentResolver(), "enabled_notification_listeners");
+        return enabled != null && enabled.contains(ctx.getPackageName());
+    }
+
+    private Reply notifications(NotifLog.Kind k) {
+        switch (k) {
+            case CALL_ON:
+                prefs.edit().putBoolean("call_announce", true).apply();
+                return new Reply("Ab call aane par main naam bataunga, Sir. (Naam ke liye Contacts, aur number ke liye Phone ki permission chahiye.)");
+            case CALL_OFF:
+                prefs.edit().putBoolean("call_announce", false).apply();
+                return new Reply("Call ka naam bolna band kar diya.");
+            case CLEAR:
+                NotifLog.clear();
+                return new Reply("Notifications ki list saaf kar di.");
+            default: break;
+        }
+        if (!notifAccess()) {
+            Intent i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            return new Reply("Notifications padhne ke liye settings me Jarvis ko ijazat dijiye, Sir. Wahi khol raha hoon.", i);
+        }
+        if (k == NotifLog.Kind.SPEAK_ON) {
+            prefs.edit().putBoolean("notif_speak", true).apply();
+            return new Reply("Theek hai Sir, ab naya notification aate hi bolunga. Band karne ke liye boliye: notification bolna band karo.");
+        }
+        if (k == NotifLog.Kind.SPEAK_OFF) {
+            prefs.edit().putBoolean("notif_speak", false).apply();
+            return new Reply("Notification apne aap bolna band kar diya.");
+        }
+        List<String> r = NotifLog.recent(4);
+        if (r.isEmpty()) return new Reply("Abhi koi naya notification nahi hai, Sir.");
+        StringBuilder b = new StringBuilder("Aapke " + r.size() + " naye notification: ");
+        for (int i = 0; i < r.size(); i++) b.append(i + 1).append(". ").append(r.get(i)).append(". ");
+        return new Reply(b.toString().trim());
     }
 
     // ---------------- Aapke baare me yaaddasht ----------------

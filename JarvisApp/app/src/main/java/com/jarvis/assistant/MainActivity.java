@@ -209,7 +209,8 @@ public class MainActivity extends Activity implements LogBus.Listener {
             need.add("android.permission.POST_NOTIFICATIONS");
         // Call, contacts, SOS (SMS + location) ke liye
         String[] extra = {Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS,
-                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG};
         for (String perm : extra)
             if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) need.add(perm);
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);

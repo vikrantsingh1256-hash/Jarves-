@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
@@ -70,9 +71,34 @@ public class JarvisService extends Service implements RecognitionListener, TextT
     private SpeechService wakeService;
     private boolean downloading = false;
 
+    static JarvisService instance;
+    private String lastPhoneState = "";
+
+    /** Doosri service (notification listener) se bulwane ke liye. */
+    static void announce(String text) {
+        JarvisService s = instance;
+        if (s == null || s.stopped) return;
+        s.main.post(() -> { if (!s.speaking && !s.commandListening) s.say(text); });
+    }
+
+    private final android.content.BroadcastReceiver phoneReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String st = i.getStringExtra(android.telephony.TelephonyManager.EXTRA_STATE);
+            if (st == null || st.equals(lastPhoneState)) return;
+            lastPhoneState = st;
+            if (!android.telephony.TelephonyManager.EXTRA_STATE_RINGING.equals(st)) return;
+            if (!prefs.getBoolean("call_announce", true)) return;
+            String num = i.getStringExtra(android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER);
+            String who = Calls.nameFor(JarvisService.this, num);
+            announce(who != null ? who + " ka call aa raha hai, Sir." : "Kisi ka call aa raha hai, Sir.");
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         running = true;
+        instance = this;
+        try { registerReceiver(phoneReceiver, new android.content.IntentFilter("android.intent.action.PHONE_STATE")); } catch (Exception ignored) { }
         prefs = getSharedPreferences(Brain.PREFS, MODE_PRIVATE);
         brain = new Brain(this);
         startAsForeground();
@@ -101,6 +127,8 @@ public class JarvisService extends Service implements RecognitionListener, TextT
 
     @Override public void onDestroy() {
         stopped = true;
+        instance = null;
+        try { unregisterReceiver(phoneReceiver); } catch (Exception ignored) { }
         running = false;
         main.removeCallbacksAndMessages(null);
         stopWake();
