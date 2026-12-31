@@ -40,6 +40,7 @@ public class Brain {
         public boolean stop;       // "so jao" -> service band
         public String callNumber;  // asli call lagani ho to number
         public boolean listenNext; // jawab ke baad dobara mic kholo (haan/nahi ke liye)
+        public boolean enrollVoice; // owner ki awaaz sikhani hai
         Reply(String text) { this.text = text; }
         Reply(String text, Intent intent) { this.text = text; this.intent = intent; }
     }
@@ -67,6 +68,8 @@ public class Brain {
         if (conf != null) return conf;
         Reply safe = safetyAndCalls(s, raw);
         if (safe != null) return safe;
+        Reply vl = voiceLock(s);
+        if (vl != null) return vl;
         PhoneParse.Cmd pc = PhoneParse.parse(raw);
         if (pc.kind != PhoneParse.Kind.NONE) {
             Reply pr = PhoneCtl.run(ctx, prefs, pc);
@@ -103,6 +106,35 @@ public class Brain {
         } catch (Exception e) {
             return new Reply("Jawab samajh nahi aaya. Dobara poochhiye.");
         }
+    }
+
+    // ---------------- Owner ki awaaz (Siri jaisa lock) ----------------
+    private Reply voiceLock(String s) {
+        boolean voice = Parse.has(s, "awaaz", "aawaz", "voice", "आवाज़", "आवाज");
+        if (!voice) return null;
+        if (Parse.has(s, "sikho", "seekho", "yaad karo", "pehchano", "pehchan lo", "register", "setup", "set up", "enroll", "train", "सीखो", "याद करो", "पहचानो")
+                && Parse.has(s, "meri", "my", "mera", "मेरी")) {
+            Reply r = new Reply("Theek hai Sir. Ab teen baar, thoda ruk ruk kar, Jarvis boliye.");
+            r.enrollVoice = true;
+            return r;
+        }
+        if (Parse.has(s, "lock", "लॉक")) {
+            if (Parse.has(s, "band", "off", "hatao", "hata do", "disable", "बंद")) {
+                prefs.edit().putBoolean("voice_lock", false).apply();
+                return new Reply("Awaaz lock band kar diya. Ab koi bhi Jarvis ko jaga sakta hai.");
+            }
+            if (Parse.has(s, "on", "chalu", "lagao", "laga do", "enable", "चालू")) {
+                if (SpeakerAuth.decode(prefs.getString("voice_profile", "")) == null)
+                    return new Reply("Pehle bataiye: meri awaaz sikho. Tab lock chalu hoga.");
+                prefs.edit().putBoolean("voice_lock", true).apply();
+                return new Reply("Awaaz lock chalu. Ab sirf aapki awaaz par Jarvis jaagega. Dobara sunne ke liye Jarvis band karke chalu kijiye.");
+            }
+        }
+        if (Parse.has(s, "profile", "purani", "bhool", "delete", "mita") && Parse.has(s, "meri", "my", "mera")) {
+            prefs.edit().remove("voice_profile").putBoolean("voice_lock", false).apply();
+            return new Reply("Aapki awaaz ka record mita diya, aur lock band hai.");
+        }
+        return null;
     }
 
     // ---------------- Phone ke commands (offline bhi) ----------------

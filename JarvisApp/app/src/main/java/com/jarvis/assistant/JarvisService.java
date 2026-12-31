@@ -64,6 +64,9 @@ public class JarvisService extends Service implements RecognitionListener, TextT
 
     // Vosk (naam sunne ke liye, bina beep)
     private Model voskModel;
+    private org.vosk.SpeakerModel spkModel;
+    private boolean enrolling = false;
+    private final java.util.List<double[]> enrollVecs = SpeakerAuth.newList();
     private SpeechService wakeService;
     private boolean downloading = false;
 
@@ -151,6 +154,14 @@ public class JarvisService extends Service implements RecognitionListener, TextT
             try {
                 if (voskModel == null) voskModel = new Model(WakeModel.dir(this).getAbsolutePath());
                 Recognizer rec = new Recognizer(voskModel, 16000.0f, GRAMMAR);
+                if ((lockOn() || enrolling) && SpkModel.ready(this)) {
+                    try {
+                        if (spkModel == null) spkModel = new org.vosk.SpeakerModel(SpkModel.dir(this).getAbsolutePath());
+                        rec.setSpeakerModel(spkModel);
+                    } catch (Throwable t) {
+                        LogBus.post("bot", "Awaaz pehchanne wala model khul nahi paya, isliye lock abhi kaam nahi karega.");
+                    }
+                }
                 main.post(() -> {
                     if (stopped || speaking || commandListening || wakeService != null || !nameMode()) return;
                     try {
@@ -176,20 +187,72 @@ public class JarvisService extends Service implements RecognitionListener, TextT
     }
 
     private final org.vosk.android.RecognitionListener wakeListener = new org.vosk.android.RecognitionListener() {
-        @Override public void onPartialResult(String hyp) { check(hyp); }
-        @Override public void onResult(String hyp) { check(hyp); }
+        @Override public void onPartialResult(String hyp) { if (!lockOn() && !enrolling) check(hyp, false); }
+        @Override public void onResult(String hyp) { check(hyp, true); }
         @Override public void onFinalResult(String hyp) { }
         @Override public void onError(Exception e) { main.post(() -> { stopWake(); main.postDelayed(JarvisService.this::idle, 2000); }); }
         @Override public void onTimeout() { }
 
-        private void check(String json) {
+        private void check(String json, boolean isFinal) {
             if (json == null) return;
             String t = json.toLowerCase(Locale.ROOT);
-            if (t.contains("jarvis") || t.contains("jervis") || t.contains("jarvi") || t.contains("javis") || t.contains("travis")) {
-                main.post(JarvisService.this::onWake);
+            if (!(t.contains("jarvis") || t.contains("jervis") || t.contains("jarvi") || t.contains("javis") || t.contains("travis"))) return;
+            if (enrolling) { if (isFinal) main.post(() -> enrollSample(SpeakerAuth.parseSpk(json))); return; }
+            if (lockOn() && isFinal) {
+                double[] profile = SpeakerAuth.decode(prefs.getString("voice_profile", ""));
+                double[] v = SpeakerAuth.parseSpk(json);
+                if (profile != null && v != null) {
+                    double d = SpeakerAuth.distance(profile, v);
+                    LogBus.state(String.format(Locale.ENGLISH, "Awaaz match: %.2f (limit %.2f)", d, SpeakerAuth.THRESHOLD));
+                    if (d > SpeakerAuth.THRESHOLD) {
+                        LogBus.post("bot", String.format(Locale.ENGLISH, "Ye aapki awaaz nahi lagi (%.2f), isliye nahi jaaga.", d));
+                        return;
+                    }
+                }
+            } else if (lockOn()) {
+                return;   // lock me sirf poora (final) result dekha jaata hai
             }
+            main.post(JarvisService.this::onWake);
         }
     };
+
+    private boolean lockOn() { return prefs.getBoolean("voice_lock", false); }
+
+    private void startEnroll() {
+        if (!SpkModel.ready(this)) {
+            LogBus.post("bot", "Awaaz pehchanne ka chhota model download kar raha hoon, Sir…");
+            worker.execute(() -> {
+                try {
+                    SpkModel.download(this, pct -> { });
+                    main.post(this::startEnroll);
+                } catch (Exception e) {
+                    LogBus.post("bot", "Awaaz model download nahi hua (" + e.getMessage() + "). Internet check kijiye.");
+                }
+            });
+            return;
+        }
+        enrolling = true;
+        enrollVecs.clear();
+        stopWake();
+        startWake();
+        LogBus.state("Teen baar \"Jarvis\" boliye (1/3)");
+    }
+
+    private void enrollSample(double[] v) {
+        if (!enrolling) return;
+        if (v == null) { LogBus.post("bot", "Awaaz ka nishaan nahi mila, dobara Jarvis boliye."); return; }
+        enrollVecs.add(v);
+        if (enrollVecs.size() < SpeakerAuth.ENROLL_SAMPLES) {
+            LogBus.state("Aur boliye \"Jarvis\" (" + (enrollVecs.size() + 1) + "/3)");
+            return;
+        }
+        double[] avg = SpeakerAuth.average(enrollVecs);
+        enrolling = false;
+        prefs.edit().putString("voice_profile", SpeakerAuth.encode(avg)).putBoolean("voice_lock", true).apply();
+        stopWake();
+        LogBus.post("bot", "Aapki awaaz yaad kar li, Sir. Ab sirf aap Jarvis ko jaga sakte hain.");
+        say("Aapki awaaz yaad kar li, Sir. Ab sirf aap Jarvis ko jaga sakte hain.");
+    }
 
     private void onWake() {
         if (wakeService == null) return;   // pehle hi jaag chuka
@@ -281,6 +344,7 @@ public class JarvisService extends Service implements RecognitionListener, TextT
                     if (Calls.place(this, r.callNumber) == Calls.Result.DIALER_ONLY)
                         LogBus.post("bot", "Call ki permission nahi hai, isliye dial pad khola hai, Sir. App kholkar Phone ki permission dijiye.");
                 }
+                if (r.enrollVoice) { LogBus.post("bot", r.text); say(r.text); main.postDelayed(this::startEnroll, 4000); return; }
                 if (r.listenNext) listenAfterSpeak = true;   // haan/nahi sunne ke liye mic dobara
                 LogBus.post("bot", r.text);
                 say(r.text);
