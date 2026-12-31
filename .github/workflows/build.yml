@@ -21,11 +21,12 @@ jobs:
         working-directory: JarvisApp/app/src
         run: |
           mkdir -p /tmp/jt
-          javac -d /tmp/jt main/java/com/jarvis/assistant/Parse.java main/java/com/jarvis/assistant/CallParse.java main/java/com/jarvis/assistant/SafetyParse.java main/java/com/jarvis/assistant/PhoneParse.java main/java/com/jarvis/assistant/SpeakerAuth.java test-local/SpeakerTest.java test-local/PhoneTest.java test-local/ParseTest.java test-local/FeatureTest.java
+          javac -d /tmp/jt main/java/com/jarvis/assistant/Parse.java main/java/com/jarvis/assistant/CallParse.java main/java/com/jarvis/assistant/SafetyParse.java main/java/com/jarvis/assistant/PhoneParse.java main/java/com/jarvis/assistant/SpeakerAuth.java main/java/com/jarvis/assistant/MemoryParse.java test-local/MemoryTest.java test-local/SpeakerTest.java test-local/PhoneTest.java test-local/ParseTest.java test-local/FeatureTest.java
           java -cp /tmp/jt ParseTest
           java -cp /tmp/jt FeatureTest
           java -cp /tmp/jt PhoneTest
           java -cp /tmp/jt SpeakerTest
+          java -cp /tmp/jt MemoryTest
 
       - name: APK banao
         working-directory: JarvisApp
