@@ -84,4 +84,15 @@ public final class Calls {
             return Result.FAILED;
         }
     }
+
+    /** Number se contact ka naam; na mile (ya permission na ho) to null. */
+    public static String nameFor(Context ctx, String number) {
+        if (number == null || number.isEmpty() || !hasContactsPermission(ctx)) return null;
+        try (Cursor cur = ctx.getContentResolver().query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null)) {
+            if (cur != null && cur.moveToFirst()) return cur.getString(0);
+        } catch (Exception ignored) { }
+        return null;
+    }
 }
