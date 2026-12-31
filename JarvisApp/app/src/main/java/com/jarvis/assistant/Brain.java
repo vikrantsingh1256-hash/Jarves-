@@ -304,11 +304,8 @@ public class Brain {
             return new Reply("Saare notes mita diye.");
         }
 
-        String play = Parse.playQuery(s);
-        if (play != null) {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(play)));
-            return new Reply("YouTube par " + play + " khol raha hoon.", i);
-        }
+        MusicParse.Cmd music = MusicParse.parse(raw);
+        if (music != null) return MusicCtl.run(ctx, music, isOnline());
         String q = Parse.searchQuery(s);
         if (q != null) {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)));
