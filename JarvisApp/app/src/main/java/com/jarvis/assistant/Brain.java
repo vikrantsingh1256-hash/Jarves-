@@ -80,6 +80,12 @@ public class Brain {
             }
             return new Reply(text.toString().trim(), last);
         }
+        AppParse.Cmd ac = AppParse.parse(raw);
+        if (ac.kind != AppParse.Kind.NONE) {
+            Reply ar = AppCtl.run(ctx, ac);
+            if (ar != null) return ar;
+        }
+        if (Knowledge.isSearchCommand(raw)) return knowledgeReply(raw, true);
         NotifLog.Kind nk = NotifLog.parse(raw);
         if (nk != NotifLog.Kind.NONE) return notifications(nk);
         BriefParse.Kind bk = BriefParse.parse(raw);
@@ -105,6 +111,8 @@ public class Brain {
         Reply r = local(s, raw);
         if (r != null) return r;
         if (!isOnline()) {
+            Reply kr = knowledgeReply(raw, false);
+            if (kr != null) return kr;
             return new Reply("Abhi internet nahi hai, Sir. Offline me time, date, calculator, torch, notes aur apps kholna chalta hai.");
         }
         try {
@@ -133,6 +141,21 @@ public class Brain {
         } catch (Exception e) {
             return new Reply("Jawab samajh nahi aaya. Dobara poochhiye.");
         }
+    }
+
+    // ---------------- Notes / yaaddasht me se jawab ----------------
+    private Reply knowledgeReply(String raw, boolean explicit) {
+        List<String> lines = new ArrayList<>();
+        for (String x : prefs.getString("notes", "").split("\n")) if (!x.trim().isEmpty()) lines.add(x.trim());
+        for (String x : prefs.getString("tasks", "").split("\n")) if (!x.trim().isEmpty()) lines.add("Task: " + x.trim());
+        for (String x : prefs.getString("facts", "").split("\n")) if (x.contains("=")) lines.add(x.replace("=", ": "));
+        String q = raw.replaceFirst("(?i)^\\s*(jarvis\\s+)?(mere notes (me|mein)|notes (me|mein) (dhundo|search|dekho)|notes se batao|search my notes|meri yaaddasht (me|mein))\\s*", "");
+        List<String> found = Knowledge.search(q.isEmpty() ? raw : q, lines, 3);
+        if (found.isEmpty())
+            return explicit ? new Reply("Aapke notes me iske baare me kuch nahi mila, Sir.") : null;
+        StringBuilder b = new StringBuilder(explicit ? "Notes me ye mila: " : "Internet nahi hai, par aapke notes me ye mila: ");
+        for (String f : found) b.append(f).append(". ");
+        return new Reply(b.toString().trim());
     }
 
     // ---------------- Notification aur call batana ----------------
