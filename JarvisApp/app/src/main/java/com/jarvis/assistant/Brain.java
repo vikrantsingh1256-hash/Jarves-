@@ -68,6 +68,20 @@ public class Brain {
         if (conf != null) return conf;
         Reply safe = safetyAndCalls(s, raw);
         if (safe != null) return safe;
+        List<String> multi = MemoryParse.splitCommands(raw);
+        if (multi != null) {
+            StringBuilder text = new StringBuilder();
+            Intent last = null;
+            for (String part : multi) {
+                Reply pr = handle(part);
+                if (pr.callNumber != null || pr.listenNext || pr.enrollVoice) return pr;   // sensitive kaam akele hi
+                if (pr.intent != null) last = pr.intent;
+                text.append(pr.text).append(' ');
+            }
+            return new Reply(text.toString().trim(), last);
+        }
+        MemoryParse.Cmd mc = MemoryParse.parse(raw);
+        if (mc.kind != MemoryParse.Kind.NONE) return memory(mc);
         Reply vl = voiceLock(s);
         if (vl != null) return vl;
         PhoneParse.Cmd pc = PhoneParse.parse(raw);
@@ -105,6 +119,27 @@ public class Brain {
             return new Reply("Internet se jawab nahi aa paya. Dobara poochhiye.");
         } catch (Exception e) {
             return new Reply("Jawab samajh nahi aaya. Dobara poochhiye.");
+        }
+    }
+
+    // ---------------- Aapke baare me yaaddasht ----------------
+    private Reply memory(MemoryParse.Cmd c) {
+        String facts = prefs.getString("facts", "");
+        switch (c.kind) {
+            case LEARN:
+                prefs.edit().putString("facts", MemoryParse.put(facts, c.key, c.value)).apply();
+                return new Reply("Yaad kar liya, Sir: " + c.key + " - " + c.value + ".");
+            case RECALL_ONE: {
+                String v = MemoryParse.get(facts, c.key);
+                return new Reply(v == null ? "Ye mujhe abhi nahi pata, Sir. Bata dijiye, main yaad rakhunga." : c.key + " hai: " + v + ".");
+            }
+            case RECALL_ALL:
+                return new Reply(facts.isEmpty() ? "Abhi mujhe aapke baare me kuch yaad nahi hai, Sir." : "Mujhe aapke baare me ye yaad hai: " + MemoryParse.describe(facts));
+            case FORGET_ALL:
+                prefs.edit().remove("facts").apply();
+                return new Reply("Aapke baare me sab bhool gaya, Sir.");
+            default:
+                return null;
         }
     }
 
@@ -225,14 +260,7 @@ public class Brain {
     }
 
     // ---------------- Torch ke bahut saare naam ----------------
-    static boolean isTorchCommand(String s) {
-        if (Parse.has(s, "torch", "tourch", "touch light", "torchlight", "torch light", "flashlight", "flash light", "flashlite",
-                "flash", "phone light", "mobile light", "phone ki light", "mobile ki light", "phone ki roshni", "mobile ki roshni",
-                "camera light", "camera flash", "battery light", "batti", "bati", "roshni", "रोशनी", "बत्ती", "टॉर्च", "टार्च", "फ्लैशलाइट", "फ्लैश"))
-            return true;
-        return Parse.has(s, "light on", "light off", "light jalao", "light jala do", "light band", "light chalu", "light bujhao",
-                "light on karo", "light off karo");
-    }
+    static boolean isTorchCommand(String s) { return Parse.isTorch(s); }
 
     // ---------------- Haan / Nahi (call ki pushti) ----------------
     private Reply confirmation(String s) {
@@ -381,7 +409,7 @@ public class Brain {
         for (String[] h : history) contents.put(turn(h[0], h[1]));
         contents.put(turn("user", q));
         JSONObject body = new JSONObject()
-                .put("system_instruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM))))
+                .put("system_instruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM + MemoryParse.forAi(prefs.getString("facts", ""))))))
                 .put("contents", contents);
 
         URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");

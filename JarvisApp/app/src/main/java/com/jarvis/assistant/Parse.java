@@ -126,4 +126,13 @@ public final class Parse {
             return Double.parseDouble(s.substring(st, pos));
         }
     }
+
+    public static boolean isTorch(String s) {
+        if (Parse.has(s, "torch", "tourch", "touch light", "torchlight", "torch light", "flashlight", "flash light", "flashlite",
+                "flash", "phone light", "mobile light", "phone ki light", "mobile ki light", "phone ki roshni", "mobile ki roshni",
+                "camera light", "camera flash", "battery light", "batti", "bati", "roshni", "रोशनी", "बत्ती", "टॉर्च", "टार्च", "फ्लैशलाइट", "फ्लैश"))
+            return true;
+        return Parse.has(s, "light on", "light off", "light jalao", "light jala do", "light band", "light chalu", "light bujhao",
+                "light on karo", "light off karo");
+    }
 }
