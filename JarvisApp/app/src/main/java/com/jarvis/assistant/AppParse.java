@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public final class AppParse {
     private AppParse() {}
 
-    public enum Kind { NONE, NAVIGATE, NEARBY, SPOTIFY, CAMERA, SELFIE, EMAIL }
+    public enum Kind { NONE, NAVIGATE, NEARBY, SPOTIFY, SPOTIFY_RESUME, MEDIA_PLAY, MEDIA_PAUSE, MEDIA_NEXT, MEDIA_PREV, CAMERA, SELFIE, EMAIL }
 
     public static final class Cmd {
         public final Kind kind;
@@ -30,11 +30,19 @@ public final class AppParse {
         if (Parse.has(s, "selfie", "सेल्फी")) return new Cmd(Kind.SELFIE);
         if (Parse.has(s, "camera kholo", "camera open", "photo kheecho", "photo khicho", "photo lo", "photo kheencho", "foto kheecho", "फोटो खींचो", "कैमरा खोलो")
                 || s.equals("camera")) return new Cmd(Kind.CAMERA);
+        if (Parse.has(s, "spotify") && s.matches("^(?:spotify (?:kholo|chalu karo|chalao|play karo|bajao|start karo)|play spotify|spotify)$")) return new Cmd(Kind.SPOTIFY_RESUME);
         if ((m = SPOT.matcher(s)).find()) {
+            String arg = "";
+            for (int i = 1; i <= 3; i++) if (m.group(i) != null) { arg = m.group(i).trim(); break; }
+            if (arg.isEmpty() || arg.matches("^(?:(?:koi|kuch|bhi|music|gaana|gana|gaane|song|songs|play|ek|mera|meri|pasandida|wala)\\s*)+$")) return new Cmd(Kind.SPOTIFY_RESUME);
             Cmd c = new Cmd(Kind.SPOTIFY);
-            for (int i = 1; i <= 3; i++) if (m.group(i) != null) { c.arg = m.group(i).trim(); break; }
-            return c.arg.isEmpty() ? new Cmd(Kind.NONE) : c;
+            c.arg = arg;
+            return c;
         }
+        if (s.matches("^(?:resume|resume karo|phir se chalao|fir se chalao|wapas chalao|gaana resume karo|music resume karo|play karo)$")) return new Cmd(Kind.MEDIA_PLAY);
+        if (s.matches("^(?:pause|pause karo|ruko|gaana roko|gaana band karo|music band karo|music pause karo|gaana pause karo|music roko)$")) return new Cmd(Kind.MEDIA_PAUSE);
+        if (s.matches("^(?:next|next gaana|agla gaana|agla song|next song|gaana badlo|skip)$")) return new Cmd(Kind.MEDIA_NEXT);
+        if (s.matches("^(?:previous|previous gaana|pichla gaana|pichla song|peeche wala gaana|previous song)$")) return new Cmd(Kind.MEDIA_PREV);
         if ((m = NAV1.matcher(s)).find() || (m = NAV2.matcher(s)).find() || (m = NAV3.matcher(s)).find()) {
             Cmd c = new Cmd(Kind.NAVIGATE);
             c.arg = m.group(1).trim();

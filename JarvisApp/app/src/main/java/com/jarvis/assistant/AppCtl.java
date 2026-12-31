@@ -2,7 +2,11 @@ package com.jarvis.assistant;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.KeyEvent;
 import android.provider.MediaStore;
 
 /** AppParse ke commands ke Intent banata hai. Email sirf draft banata hai, bhejna aap karte hain. */
@@ -21,9 +25,35 @@ final class AppCtl {
             case NEARBY:
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(c.arg)));
                 return new Brain.Reply("Aapke paas " + c.arg + " Maps me dhundh raha hoon.", fresh(i));
-            case SPOTIFY:
+            case SPOTIFY: {
+                // Spotify ko seedha "is naam ka gaana chalao" bolte hain (Assistant jaisa); na chale to search khulta hai.
+                Intent play = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                        .setPackage("com.spotify.music")
+                        .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                        .putExtra(android.app.SearchManager.QUERY, c.arg);
+                if (play.resolveActivity(ctx.getPackageManager()) != null)
+                    return new Brain.Reply("Spotify par " + c.arg + " chala raha hoon, Sir.", fresh(play));
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/" + Uri.encode(c.arg)));
-                return new Brain.Reply("Spotify par " + c.arg + " dhundh raha hoon, Sir.", fresh(i));
+                return new Brain.Reply("Spotify par " + c.arg + " dhundh raha hoon, Sir. Gaana aap chun lijiye.", fresh(i));
+            }
+            case SPOTIFY_RESUME: {
+                Intent launch = ctx.getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+                if (launch == null) return new Brain.Reply("Is phone me Spotify install nahi hai, Sir.");
+                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, 2500);
+                return new Brain.Reply("Spotify khol raha hoon, jo gaana pehle chal raha tha wahi chalu kar dunga, Sir.", fresh(launch));
+            }
+            case MEDIA_PLAY:
+                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, 0);
+                return new Brain.Reply("Gaana chalu kar diya, Sir.");
+            case MEDIA_PAUSE:
+                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE, 0);
+                return new Brain.Reply("Gaana roka, Sir.");
+            case MEDIA_NEXT:
+                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, 0);
+                return new Brain.Reply("Agla gaana, Sir.");
+            case MEDIA_PREV:
+                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 0);
+                return new Brain.Reply("Pichla gaana, Sir.");
             case CAMERA:
                 return new Brain.Reply("Camera khol raha hoon, Sir.", fresh(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
             case SELFIE:
@@ -40,4 +70,16 @@ final class AppCtl {
     }
 
     private static Intent fresh(Intent i) { return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+
+    /** Jo bhi music app abhi active hai (Spotify, YouTube Music...) use play/pause/next ka button dabana. */
+    private static void mediaKeyLater(Context ctx, int key, long delayMs) {
+        final Context app = ctx.getApplicationContext();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+            } catch (Exception ignored) { }
+        }, delayMs);
+    }
 }
