@@ -80,6 +80,17 @@ public class Brain {
             }
             return new Reply(text.toString().trim(), last);
         }
+        BriefParse.Kind bk = BriefParse.parse(raw);
+        if (bk != BriefParse.Kind.NONE) {
+            BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
+            List<String> tl = new ArrayList<>();
+            for (String x : prefs.getString("tasks", "").split("\n")) if (!x.trim().isEmpty()) tl.add(x);
+            String notesAll = prefs.getString("notes", "");
+            int notes = notesAll.isEmpty() ? 0 : notesAll.split("\n").length;
+            return new Reply(BriefParse.build(bk, MemoryParse.get(prefs.getString("facts", ""), "naam"),
+                    new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(new Date()),
+                    bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging(), tl, notes));
+        }
         MemoryParse.Cmd mc = MemoryParse.parse(raw);
         if (mc.kind != MemoryParse.Kind.NONE) return memory(mc);
         Reply vl = voiceLock(s);
