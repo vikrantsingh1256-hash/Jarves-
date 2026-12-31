@@ -45,7 +45,7 @@ public class JarvisService extends Service implements RecognitionListener, TextT
     public static final String ACTION_LISTEN = "com.jarvis.assistant.LISTEN";
     public static final String ACTION_MODE = "com.jarvis.assistant.MODE";
     private static final String CHANNEL = "jarvis_listen";
-    private static final String GRAMMAR = "[\"jarvis\", \"jervis\", \"jarvi\", \"javis\", \"travis\", \"[unk]\"]";
+    private static final String GRAMMAR = "[\"jarvis\", \"jervis\", \"[unk]\"]";
 
     public static volatile boolean running = false;
 
@@ -182,6 +182,7 @@ public class JarvisService extends Service implements RecognitionListener, TextT
             try {
                 if (voskModel == null) voskModel = new Model(WakeModel.dir(this).getAbsolutePath());
                 Recognizer rec = new Recognizer(voskModel, 16000.0f, GRAMMAR);
+                rec.setWords(true);   // har shabd ka confidence aur samay chahiye (galat jaagne se bachne ke liye)
                 if ((lockOn() || enrolling) && SpkModel.ready(this)) {
                     try {
                         if (spkModel == null) spkModel = new org.vosk.SpeakerModel(SpkModel.dir(this).getAbsolutePath());
@@ -215,7 +216,7 @@ public class JarvisService extends Service implements RecognitionListener, TextT
     }
 
     private final org.vosk.android.RecognitionListener wakeListener = new org.vosk.android.RecognitionListener() {
-        @Override public void onPartialResult(String hyp) { if (!lockOn() && !enrolling) check(hyp, false); }
+        @Override public void onPartialResult(String hyp) { }
         @Override public void onResult(String hyp) { check(hyp, true); }
         @Override public void onFinalResult(String hyp) { }
         @Override public void onError(Exception e) { main.post(() -> { stopWake(); main.postDelayed(JarvisService.this::idle, 2000); }); }
@@ -223,8 +224,8 @@ public class JarvisService extends Service implements RecognitionListener, TextT
 
         private void check(String json, boolean isFinal) {
             if (json == null) return;
-            String t = json.toLowerCase(Locale.ROOT);
-            if (!(t.contains("jarvis") || t.contains("jervis") || t.contains("jarvi") || t.contains("javis") || t.contains("travis"))) return;
+            if (!WakeGate.accept(json)) return;                                       // shor / halchal / kam bharosa
+            if (System.currentTimeMillis() - lastWakeMs < 4000) return;               // abhi abhi jaaga tha
             if (enrolling) { if (isFinal) main.post(() -> enrollSample(SpeakerAuth.parseSpk(json))); return; }
             if (lockOn() && isFinal) {
                 double[] profile = SpeakerAuth.decode(prefs.getString("voice_profile", ""));
@@ -282,8 +283,11 @@ public class JarvisService extends Service implements RecognitionListener, TextT
         say("Aapki awaaz yaad kar li, Sir. Ab sirf aap Jarvis ko jaga sakte hain.");
     }
 
+    private volatile long lastWakeMs = 0;
+
     private void onWake() {
         if (wakeService == null) return;   // pehle hi jaag chuka
+        lastWakeMs = System.currentTimeMillis();
         stopWake();
         LogBus.state("Ji Sir? Boliye…");
         listenAfterSpeak = true;
