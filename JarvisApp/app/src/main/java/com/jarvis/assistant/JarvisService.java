@@ -392,6 +392,27 @@ public class JarvisService extends Service implements RecognitionListener, TextT
         } catch (Exception e) {
             LogBus.post("bot", "Ye khul nahi paya. App me 'Apps kholne ki permission' on kijiye.");
         }
+        offerTapToOpen(i);   // MIUI background se khulne na de to ye notification dabane se khul jayega
+    }
+
+    /** Heads-up notification: seedha khulne ki koshish (full-screen) aur na khule to ek tap me khul jaye. */
+    private void offerTapToOpen(Intent i) {
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("jarvis_open") == null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel("jarvis_open", "Jarvis ne kholne ko kaha", android.app.NotificationManager.IMPORTANCE_HIGH);
+                ch.setSound(null, null);
+                nm.createNotificationChannel(ch);
+            }
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, (int) (System.nanoTime() & 0xffff), new Intent(i),
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(this, "jarvis_open") : new android.app.Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Jarvis")
+                    .setContentText("Agar app nahi khula to yahan dabaiye")
+                    .setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).setTimeoutAfter(20000);
+            nm.notify(7771, b.build());
+        } catch (Exception ignored) { }
     }
 
     // ---------------- Bolna ----------------
