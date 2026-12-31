@@ -2,7 +2,11 @@ package com.jarvis.assistant;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.media.AudioManager;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.os.Bundle;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,21 +30,28 @@ final class AppCtl {
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(c.arg)));
                 return new Brain.Reply("Aapke paas " + c.arg + " Maps me dhundh raha hoon.", fresh(i));
             case SPOTIFY: {
-                // Spotify ko seedha "is naam ka gaana chalao" bolte hain (Assistant jaisa); na chale to search khulta hai.
+                Intent launch = ctx.getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+                if (launch == null) return new Brain.Reply("Is phone me Spotify install nahi hai, Sir.");
+                if (notifAccess(ctx)) {
+                    // Spotify khol kar uske player ko seedha "ye gaana chalao" kehte hain
+                    spotifyPlayLater(ctx, c.arg);
+                    return new Brain.Reply("Spotify par " + c.arg + " chala raha hoon, Sir.", fresh(launch));
+                }
                 Intent play = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                         .setPackage("com.spotify.music")
                         .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
                         .putExtra(android.app.SearchManager.QUERY, c.arg);
                 if (play.resolveActivity(ctx.getPackageManager()) != null)
-                    return new Brain.Reply("Spotify par " + c.arg + " chala raha hoon, Sir.", fresh(play));
+                    return new Brain.Reply("Spotify par " + c.arg + " chalane ki koshish kar raha hoon, Sir. Na chale to boliye: notifications padho, aur settings me Jarvis ko ijazat dijiye.", fresh(play));
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/" + Uri.encode(c.arg)));
-                return new Brain.Reply("Spotify par " + c.arg + " dhundh raha hoon, Sir. Gaana aap chun lijiye.", fresh(i));
+                return new Brain.Reply("Spotify par " + c.arg + " ka search khol raha hoon, Sir. Gaana aap chun lijiye.", fresh(i));
             }
             case SPOTIFY_RESUME: {
                 Intent launch = ctx.getPackageManager().getLaunchIntentForPackage("com.spotify.music");
                 if (launch == null) return new Brain.Reply("Is phone me Spotify install nahi hai, Sir.");
-                mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, 2500);
-                return new Brain.Reply("Spotify khol raha hoon, jo gaana pehle chal raha tha wahi chalu kar dunga, Sir.", fresh(launch));
+                spotifyPlayLater(ctx, null);
+                String extra = notifAccess(ctx) ? "" : " Agar gaana na chale, to boliye \"notifications padho\" aur settings me Jarvis ko ijazat dijiye, tab ye pakka chalega.";
+                return new Brain.Reply("Spotify khol raha hoon, jo gaana pehle chal raha tha wahi chalu karta hoon, Sir." + extra, fresh(launch));
             }
             case MEDIA_PLAY:
                 mediaKeyLater(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, 0);
@@ -82,4 +93,43 @@ final class AppCtl {
             } catch (Exception ignored) { }
         }, delayMs);
     }
+
+    static boolean notifAccess(Context ctx) {
+        String e = android.provider.Settings.Secure.getString(ctx.getContentResolver(), "enabled_notification_listeners");
+        return e != null && e.contains(ctx.getPackageName());
+    }
+
+    /**
+     * Spotify khulne ke baad uske media session ko dhundh kar seedha play (ya naam se play) kehna.
+     * Session na mile to media key ka sahara. 2.5 / 5 / 8 second par teen koshish.
+     */
+    private static void spotifyPlayLater(Context ctx, String query) {
+        final Context app = ctx.getApplicationContext();
+        final Handler h = new Handler(Looper.getMainLooper());
+        final long[] delays = {2500, 5000, 8000};
+        for (int n = 0; n < delays.length; n++) {
+            final boolean last = n == delays.length - 1;
+            final int attempt = n;
+            h.postDelayed(() -> {
+                if (spotifyDone[0]) return;
+                boolean ok = false;
+                try {
+                    MediaSessionManager msm = (MediaSessionManager) app.getSystemService(Context.MEDIA_SESSION_SERVICE);
+                    for (MediaController mc : msm.getActiveSessions(new ComponentName(app, JarvisNotifService.class))) {
+                        if ("com.spotify.music".equals(mc.getPackageName())) {
+                            if (query != null) mc.getTransportControls().playFromSearch(query, new Bundle());
+                            else mc.getTransportControls().play();
+                            ok = true;
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) { }
+                if (ok) { spotifyDone[0] = true; return; }
+                if (last || attempt == 1) mediaKeyLater(app, KeyEvent.KEYCODE_MEDIA_PLAY, 0);
+            }, delays[n]);
+        }
+        spotifyDone[0] = false;
+    }
+
+    private static final boolean[] spotifyDone = {false};
 }
