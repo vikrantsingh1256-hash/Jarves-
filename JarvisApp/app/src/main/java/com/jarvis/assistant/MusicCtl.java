@@ -7,7 +7,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.content.ComponentName;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.MediaStore;
 
 import java.io.BufferedReader;
@@ -22,7 +26,53 @@ import java.util.Random;
 final class MusicCtl {
     private MusicCtl() {}
 
+    private static final String[] PREFERRED = {"com.spotify.music", "com.google.android.apps.youtube.music", "com.jio.media.jiobeats",
+            "com.gaana", "com.amazon.mp3", "com.google.android.music", "com.miui.player", "com.google.android.youtube"};
+
+    /** Gemini jaisa: jo music app phone me pehle se "connected" (media session) hai use seedha play kehna. */
+    private static Brain.Reply viaSession(Context ctx, MusicParse.Cmd c) {
+        if (!AppCtl.notifAccess(ctx)) return null;
+        try {
+            MediaSessionManager msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            List<MediaController> all = msm.getActiveSessions(new ComponentName(ctx, JarvisNotifService.class));
+            MediaController pick = null;
+            for (String pkg : PREFERRED) {
+                for (MediaController mc : all) if (pkg.equals(mc.getPackageName())) { pick = mc; break; }
+                if (pick != null) break;
+            }
+            if (pick == null && !all.isEmpty()) pick = all.get(0);
+            if (pick == null) return null;
+            String app = appName(ctx, pick.getPackageName());
+            if (c.query.isEmpty()) {
+                pick.getTransportControls().play();
+                return new Brain.Reply(app + " par gaana chalu kar diya, Sir.");
+            }
+            pick.getTransportControls().playFromSearch(c.query, new Bundle());
+            return new Brain.Reply(app + " par " + c.query + " chala raha hoon, Sir.");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String appName(Context ctx, String pkg) {
+        try { return ctx.getPackageManager().getApplicationLabel(ctx.getPackageManager().getApplicationInfo(pkg, 0)).toString(); }
+        catch (Exception e) { return pkg; }
+    }
+
     static Brain.Reply run(Context ctx, MusicParse.Cmd c, boolean online) {
+        if (!c.youtubeOnly && !c.localOnly) {
+            Brain.Reply sr = viaSession(ctx, c);
+            if (sr != null) return sr;
+            if (c.query.isEmpty()) {
+                // jaise Gemini: "music play karo" -> jo bhi music app hai usme chalao
+                Intent any = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                        .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                        .putExtra(android.app.SearchManager.QUERY, "")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (any.resolveActivity(ctx.getPackageManager()) != null)
+                    return new Brain.Reply("Music app me gaana chala raha hoon, Sir.", any);
+            }
+        }
         boolean wantLocal = c.localOnly || !online;
         if (!wantLocal && c.query.isEmpty() && !c.youtubeOnly && hasAudioPermission(ctx)) wantLocal = true;   // "gaana chalao": phone ka gaana
         if (!wantLocal) {
