@@ -10,8 +10,8 @@ android {
         applicationId "com.jarvis.assistant"
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName "2.11"
+        versionCode 13
+        versionName "2.12"
     }
 
     // Ek hi key se sign karo, taaki naya APK purani app ke upar update ho jaye.

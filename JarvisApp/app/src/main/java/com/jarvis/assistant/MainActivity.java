@@ -87,6 +87,10 @@ public class MainActivity extends Activity implements LogBus.Listener {
                 Uri.parse("package:" + getPackageName()))));
         root.addView(overlayBtn, lp(-1, -2, 8));
 
+        Button settingsBtn = button("⚙  Settings (features chalu / band)", false);
+        settingsBtn.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        root.addView(settingsBtn, lp(-1, -2, 8));
+
         Button battery = button("2. Battery saver se bachao (background ke liye)", false);
         battery.setOnClickListener(v -> {
             try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
