@@ -21,7 +21,7 @@ jobs:
         working-directory: JarvisApp/app/src
         run: |
           mkdir -p /tmp/jt
-          javac -d /tmp/jt main/java/com/jarvis/assistant/Parse.java main/java/com/jarvis/assistant/CallParse.java main/java/com/jarvis/assistant/SafetyParse.java main/java/com/jarvis/assistant/PhoneParse.java main/java/com/jarvis/assistant/SpeakerAuth.java main/java/com/jarvis/assistant/MemoryParse.java main/java/com/jarvis/assistant/BriefParse.java main/java/com/jarvis/assistant/NotifLog.java main/java/com/jarvis/assistant/AppParse.java main/java/com/jarvis/assistant/Knowledge.java test-local/AppKnowTest.java test-local/NotifTest.java test-local/BriefTest.java test-local/MemoryTest.java test-local/SpeakerTest.java test-local/PhoneTest.java test-local/ParseTest.java test-local/FeatureTest.java
+          javac -d /tmp/jt main/java/com/jarvis/assistant/Parse.java main/java/com/jarvis/assistant/CallParse.java main/java/com/jarvis/assistant/SafetyParse.java main/java/com/jarvis/assistant/PhoneParse.java main/java/com/jarvis/assistant/SpeakerAuth.java main/java/com/jarvis/assistant/MemoryParse.java main/java/com/jarvis/assistant/BriefParse.java main/java/com/jarvis/assistant/NotifLog.java main/java/com/jarvis/assistant/AppParse.java main/java/com/jarvis/assistant/Knowledge.java main/java/com/jarvis/assistant/MusicParse.java test-local/MusicTest.java test-local/AppKnowTest.java test-local/NotifTest.java test-local/BriefTest.java test-local/MemoryTest.java test-local/SpeakerTest.java test-local/PhoneTest.java test-local/ParseTest.java test-local/FeatureTest.java
           java -cp /tmp/jt ParseTest
           java -cp /tmp/jt FeatureTest
           java -cp /tmp/jt PhoneTest
@@ -30,6 +30,7 @@ jobs:
           java -cp /tmp/jt BriefTest
           java -cp /tmp/jt NotifTest
           java -cp /tmp/jt AppKnowTest
+          java -cp /tmp/jt MusicTest
 
       - name: APK banao
         working-directory: JarvisApp

@@ -213,6 +213,8 @@ public class MainActivity extends Activity implements LogBus.Listener {
                 Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG};
         for (String perm : extra)
             if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) need.add(perm);
+        String audio = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO" : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (checkSelfPermission(audio) != PackageManager.PERMISSION_GRANTED) need.add(audio);
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
     }
 
